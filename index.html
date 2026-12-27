@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Cuaderno de Incidencias 6.° E 2027 v4</title>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><title>Cuaderno de Incidencias 6.° E 2027 v5</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -19,6 +19,10 @@ label.c{display:block;margin:4px 0}label.c input{width:auto;margin-right:6px}.fi
 <main><section><h2>Nómina (<span id="n">0</span> estudiantes)</h2>
 <input type="file" id="arch" accept=".xlsx,.xls,.csv,.docx,.pdf,.txt">
 <div id="prev" hidden>Revise la lista (un estudiante por línea) y confirme:<textarea id="lista" rows="10"></textarea><button class="verde" onclick="confirmar()">Guardar nómina de 6.° E</button></div></section>
+<section><h2>Madres de familia (<span id="nm">0</span>)</h2>
+<p>Suba la lista de madres con su DNI (con la columna del estudiante, se llenan solas en cada caso).</p>
+<input type="file" id="archm" accept=".xlsx,.xls,.csv,.docx,.pdf,.txt">
+<div id="prevm" hidden>Revise y confirme (Madre | DNI | Estudiante):<textarea id="listam" rows="10"></textarea><button class="verde" onclick="confirmarM()">Guardar lista de madres</button></div><datalist id="dl_m"></datalist></section>
 <section><h2>Caso</h2>
 Fecha y hora del hecho<input type="datetime-local" id="fecha">Lugar<input id="lugar">
 <b>Faltas leves (le corresponden al docente)</b><div id="L"></div><b>Faltas graves o muy graves (pasan a Subdirección)</b><div id="G"></div>
@@ -61,7 +65,7 @@ function comp(t,base){t=(t||'').trim().replace(/^(que\s+)?(yo\s+)?(me comprometo
 const al=s=>'<option value="">Elija estudiante</option>'+D.alumnos.map(a=>`<option ${a===s?'selected':''}>${esc(a)}</option>`).join('');
 function fila(c,h){const d=document.createElement('div');d.className='fila';d.innerHTML=h+'<button class="rojo" onclick="this.parentNode.remove();avisar()">Quitar</button>';$(c).appendChild(d);d.oninput=avisar;return d}
 function addE(e={}){fila('ests',`<select class="n">${al(e.n)}</select><select class="r">${['Implicado','Afectado','Testigo'].map(r=>`<option ${r===e.r?'selected':''}>${r}</option>`).join('')}</select><textarea class="v" placeholder="Lo que dice">${esc(e.v)}</textarea><textarea class="k" placeholder="Compromiso (en sus palabras)">${esc(e.k)}</textarea>`);avisar()}
-function addA(a={}){fila('apos',`<input class="nom" placeholder="Nombres y apellidos" value="${esc(a.nom)}"><input class="dni" placeholder="DNI" value="${esc(a.dni)}">Hijo o hija<select class="n">${al(a.n)}</select><textarea class="v" placeholder="Lo que dice">${esc(a.v)}</textarea><textarea class="k" placeholder="Acuerdo (en sus palabras)">${esc(a.k)}</textarea>`)}
+function addA(a={}){const d=fila('apos',`<input class="nom" list="dl_m" placeholder="Nombres y apellidos" value="${esc(a.nom)}"><input class="dni" placeholder="DNI" value="${esc(a.dni)}">Hijo o hija<select class="n">${al(a.n)}</select><textarea class="v" placeholder="Lo que dice">${esc(a.v)}</textarea><textarea class="k" placeholder="Acuerdo (en sus palabras)">${esc(a.k)}</textarea>`);const q=c=>d.querySelector('.'+c);q('n').addEventListener('change',()=>{const m=madreDe(q('n').value);q('nom').value=m?m.nom:'';q('dni').value=m?m.dni:''});q('nom').addEventListener('change',()=>{const m=(D.madres||[]).find(x=>x.nom===q('nom').value);if(m){q('dni').value=m.dni;if(D.alumnos.includes(m.al))q('n').value=m.al;avisar()}})}
 const filas=(c,ks)=>[...$(c).children].map(f=>Object.fromEntries(ks.map(k=>[k,f.querySelector('.'+k).value])));
 function leer(){return{fecha:$('fecha').value,lugar:$('lugar').value,fuente:$('fuente').value,hechos:$('hechos').value,actos:actos(),ests:filas('ests',['n','r','v','k']).filter(e=>e.n),apos:filas('apos',['nom','dni','n','v','k']).filter(a=>a.nom||a.n),seg:$('seg').value,junta:$('junta').checked,nosol:$('nosol').checked}}
 const tipo=c=>grave(c.actos)||c.nosol?'Derivado a Subdirección':c.apos.length?'Tratamiento con padres de familia':'Tratamiento solo con estudiantes';
@@ -79,7 +83,7 @@ if(!c.apos.length)return[{t:'CONSTANCIA DE ATENCIÓN CON ESTUDIANTES',x:`${resum
 const fam=c.junta?[c.apos]:Object.values(c.apos.reduce((m,a)=>((m[a.n]||=[]).push(a),m),{}));
 return fam.map(g=>{const hijos=[...new Set(g.map(a=>a.n).filter(Boolean))],mis=c.ests.filter(e=>c.junta||hijos.includes(e.n));
 let x=`${resumen(c,c.junta?'':hijos.join('; ')+' y otro(s) estudiante(s)')}\n\nReunidos el docente y: ${g.map(a=>`${a.nom}, DNI ${a.dni||'________'}, apoderado de ${a.n}`).join('; ')}.\n\n${mis.map(e=>`${est(e)}\n${comp(e.k,base)}`).join('\n')}\n\n${g.map(a=>`${a.nom} manifiesta: ${fix(a.v)||'________'}\n${comp(a.k,'acompañar a su hijo o hija y apoyar el cumplimiento de su compromiso')}`).join('\n\n')}\n\nSeguimiento: ${fh(c.seg)}.`;
-return{t:'ACTA DE REUNIÓN CON PADRES DE FAMILIA',x:c.junta?x:ocultar(x,hijos),s:[yo,...g.map(a=>a.nom),...hijos]}})}
+return{t:'ACTA DE REUNIÓN CON PADRES DE FAMILIA',x:c.junta?x:g.reduce((t,a,i)=>t.split('§'+i+'§').join(a.nom),ocultar(g.reduce((t,a,i)=>a.nom?t.split(a.nom).join('§'+i+'§'):t,x),hijos)),s:[yo,...g.map(a=>a.nom),...hijos]}})}
 function verDocs(){$('docs').innerHTML=docs.map((d,i)=>`<h2>${d.t}</h2><textarea class="doc" oninput="docs[${i}].x=this.value">${esc(d.x)}</textarea><button onclick="imprimir(${i})">Imprimir</button>`).join('')}
 function falta(c){return!c.actos.length||!c.ests.length||!c.hechos.trim()}
 function redactar(){const c=leer();if(falta(c))return alert('Marque el acto, agregue un estudiante y escriba qué pasó.');if(!idc&&!manual){c.fecha=$('fecha').value=ahora();$('resumen').textContent=resumen(c)}regF=regF||ahora();docs=armar(c).map(d=>({...d,x:`Fecha y hora de registro: ${fh(regF)}\n\n${d.x}`}));verDocs()}
@@ -87,7 +91,7 @@ function derivar(){const c=leer();if(falta(c))return alert('Antes de derivar: ma
 function salvar(){try{localStorage.setItem(K,JSON.stringify(D))}catch(e){alert('No se pudo guardar. Descargue su respaldo.')}pintar()}
 function guardar(){if(!docs.length)redactar();if(!docs.length)return;const c={...leer(),id:idc||Date.now(),docs,dir:dirF,reg:regF};idc=c.id;const i=D.casos.findIndex(x=>x.id===c.id);i<0?D.casos.unshift(c):D.casos[i]=c;salvar();
 const r=c.ests.filter(e=>e.r!=='Testigo'&&D.casos.filter(k=>!grave(k.actos)&&k.ests.some(x=>x.n===e.n&&x.r!=='Testigo')).length>=3).map(e=>e.n);alert('Caso guardado.'+(r.length&&!grave(c.actos)?' Atención, ya suma 3 o más faltas leves (revise la reincidencia): '+r.join('; '):''))}
-function pintar(){$('n').textContent=D.alumnos.length;$('reg').innerHTML=D.casos.map(c=>`<div class="caso ${c.dir?'g':''}"><b>${tipo(c)}</b><br>${fh(c.fecha)}: ${esc(c.actos.join('; '))}<br><small>Registrado: ${fh(c.reg)}</small><br><small>${esc(c.ests.map(e=>e.n).join('; '))}</small><br><button onclick="abrir(${c.id})">Abrir e imprimir</button></div>`).join('')||'Aún no hay casos.'}
+function pintar(){pintarM();$('n').textContent=D.alumnos.length;$('reg').innerHTML=D.casos.map(c=>`<div class="caso ${c.dir?'g':''}"><b>${tipo(c)}</b><br>${fh(c.fecha)}: ${esc(c.actos.join('; '))}<br><small>Registrado: ${fh(c.reg)}</small><br><small>${esc(c.ests.map(e=>e.n).join('; '))}</small><br><button onclick="abrir(${c.id})">Abrir e imprimir</button></div>`).join('')||'Aún no hay casos.'}
 function limpiar(){idc=dirF=regF=null;manual=false;['lugar','hechos','seg'].forEach(i=>$(i).value='');$('fecha').value=ahora();$('fuente').value='Observación directa del docente';document.querySelectorAll('.acto,#junta,#nosol').forEach(i=>i.checked=false);$('ests').innerHTML=$('apos').innerHTML='';avisar();pintar()}
 function abrir(id){const c=D.casos.find(x=>x.id===id);limpiar();idc=id;dirF=c.dir;regF=c.reg;['fecha','lugar','fuente','hechos','seg'].forEach(k=>$(k).value=c[k]);$('junta').checked=c.junta;$('nosol').checked=c.nosol;document.querySelectorAll('.acto').forEach(i=>i.checked=c.actos.includes(i.value));c.ests.forEach(addE);c.apos.forEach(addA);avisar();docs=c.docs.map(d=>({...d}));verDocs();$('docs').scrollIntoView()}
 function imprimir(i){const d=docs[i];$('print').innerHTML=`<div class="hoja"><h3>${d.t}</h3><small>I.E. N.° 82019 «La Florida del Inca», 6.° «E», 2027</small><p>${esc(d.x)}</p><div class="f">${d.s.map(s=>`<div>${esc(s)}</div>`).join('')}</div></div>`;setTimeout(()=>print(),100)}
@@ -99,15 +103,30 @@ function nombres(filas){const out=[];for(const f of filas){const t=f.join(' ');
 if(/apellidos|instituci|ugel|docente|director|n[oó]mina|grado|secci|primaria|educa/i.test(t)&&!/\d{8}/.test(t))continue;
 const n=f.map(x=>String(x).trim()).filter(x=>/^[A-ZÁÉÍÓÚÑÜ][A-ZÁÉÍÓÚÑÜ' ,.-]+$/i.test(x)&&!/^(M|F|H|DNI|hombre|mujer|masculino|femenino|matriculado|activo)$/i.test(x)).join(' ').replace(/\s+/g,' ');
 if(n.split(' ').length>=3&&n.length<70)out.push(n)}return out}
-$('arch').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=f.name.split('.').pop().toLowerCase(),b=await f.arrayBuffer();let hojas=[];
+async function hojasDe(f){const x=f.name.split('.').pop().toLowerCase(),b=await f.arrayBuffer();let hojas=[];
 if(x==='docx'){const h=new DOMParser().parseFromString((await mammoth.convertToHtml({arrayBuffer:b})).value,'text/html');hojas=[[...h.querySelectorAll('tr,p,li')].filter(r=>!(r.tagName==='P'&&r.closest('tr'))).map(r=>r.cells?[...r.cells].map(c=>c.textContent):[r.textContent])]}
 else if(x==='pdf'){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';const d=await pdfjsLib.getDocument({data:b}).promise,fs=[];for(let i=1;i<=d.numPages;i++){const m={};(await(await d.getPage(i)).getTextContent()).items.forEach(t=>{if(t.str.trim())(m[Math.round(t.transform[5]/3)]||=[]).push(t.str)});Object.keys(m).sort((a,b)=>b-a).forEach(k=>fs.push(m[k]))}hojas=[fs]}
-else{const w=x==='csv'||x==='txt'?XLSX.read(await f.text(),{type:'string'}):XLSX.read(b);hojas=w.SheetNames.map(s=>[[s],...XLSX.utils.sheet_to_json(w.Sheets[s],{header:1,defval:''})])}
+else{const w=x==='csv'||x==='txt'?XLSX.read(await f.text(),{type:'string'}):XLSX.read(b);hojas=w.SheetNames.map(s=>[[s],...XLSX.utils.sheet_to_json(w.Sheets[s],{header:1,defval:''})])}return hojas}
+$('arch').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const hojas=await hojasDe(f);
 const ok=hojas.filter(h=>{const t=h.map(r=>r.join(' ')).join('\n');return G.test(t)&&S.test(t)});
 if(!ok.length&&!confirm('El archivo no indica claramente «6.° E». ¿Es la nómina de su sección?'))return;
 const l=[...new Set((ok.length?ok:hojas).flatMap(nombres))];
 if(!l.length)alert('No encontré nombres. Si es un PDF escaneado, use Excel o Word, o escriba la lista.');
 $('lista').value=l.join('\n');$('prev').hidden=false}catch(_){alert('No se pudo leer el archivo. Revise su conexión a internet y el formato.')}finally{e.target.value=''}};
+const pal=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().split(/[^A-ZÑ]+/).filter(Boolean);
+function alumnoDe(n){const a=pal(n);if(a.length<2)return'';return D.alumnos.find(x=>{const b=pal(x),c=a.filter(w=>b.includes(w)).length;return c>=2&&c/Math.max(a.length,b.length)>=.75})||''}
+function madresDe(filas){const out=[];for(const f of filas){const c=f.flatMap(x=>String(x).split(/[|;\t]|(?<!\d)(\d{7,8})(?!\d)|,(?=\s*\d)|(?<=\d)\s*,/)).map(x=>String(x||'').trim()).filter(Boolean);
+const dni=c.find(x=>/^\d{7,8}$/.test(x));if(!dni)continue;
+const n=c.filter(x=>/^[A-ZÁÉÍÓÚÑÜ][A-ZÁÉÍÓÚÑÜ' ,.-]+$/i.test(x)&&pal(x).length>=2);if(!n.length)continue;
+const h=n.find(x=>alumnoDe(x)),nom=n.find(x=>x!==h);if(!nom)continue;const est=h||n[1]||'';
+out.push({nom,dni:dni.padStart(8,'0'),al:alumnoDe(est)||est})}return out}
+$('archm').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const l=(await hojasDe(f)).flatMap(madresDe);
+if(!l.length)return alert('No encontré madres con DNI. Si es un PDF escaneado, use Excel o Word.');
+$('listam').value=l.map(m=>[m.nom,m.dni,m.al].join(' | ')).join('\n');$('prevm').hidden=false}catch(_){alert('No se pudo leer el archivo. Revise su conexión a internet y el formato.')}finally{e.target.value=''}};
+function confirmarM(){const l=$('listam').value.split('\n').map(x=>x.split('|').map(y=>y.trim())).filter(x=>x[0]).map(([nom,dni,al])=>({nom,dni:dni||'',al:alumnoDe(al)||al||''}));if(!l.length)return alert('La lista está vacía.');
+D.madres=l;$('prevm').hidden=true;salvar();const s=l.filter(m=>!D.alumnos.includes(m.al)).length;alert('Lista guardada: '+l.length+' madres.'+(s?' '+s+' no coinciden con la nómina de estudiantes; revise que la nómina esté subida.':''))}
+const madreDe=a=>(D.madres||[]).find(m=>m.al===a||(a&&alumnoDe(m.al)===a));
+function pintarM(){$('nm').textContent=(D.madres||[]).length;$('dl_m').innerHTML=(D.madres||[]).map(m=>`<option value="${esc(m.nom)}">`).join('')}
 function confirmar(){const l=$('lista').value.split('\n').map(s=>s.trim()).filter(Boolean);if(!l.length)return alert('La lista está vacía.');D.alumnos=l;$('prev').hidden=true;salvar();limpiar()}
 $('fecha').oninput=()=>{manual=true;avisar()};
 limpiar();
@@ -135,5 +154,6 @@ function citaLista(){$('ci_reg').innerHTML=(D.citas||[]).map((c,i)=>`<div class=
 function citaGuardar(){const c={};['al','ap','cita','como','env','esp','tes','nueva'].forEach(k=>c[k]=$('ci_'+k).value.trim());if(!c.al||!c.cita)return alert('Escriba el estudiante y la fecha de la cita.');(D.citas=D.citas||[]).unshift(c);salvar();citaLista();citaHoja(c)}
 $('ci_al').onfocus=()=>{$('ci_lista').innerHTML=(D.alumnos||[]).map(a=>`<option value="${esc(typeof a==='string'?a:a.nom||a.nombre||a.n)}">`).join('')};
 $('imp').addEventListener('change',()=>setTimeout(citaLista,500));
+$('ci_al').addEventListener('change',()=>{const m=madreDe($('ci_al').value);$('ci_ap').value=m?m.nom:''});
 citaNueva();citaLista();
 </script></body></html>
